@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Расписание уроков</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --border: #e2e8f0;
+      --done: #94a3b8;
+      --active-bg: #fefce8;
+      --active-border: #eab308;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      padding: 24px 12px;
+    }
+
+    .schedule-widget {
+      width: 100%;
+      max-width: 480px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.06);
+      overflow: hidden;
+    }
+
+    .widget-header {
+      padding: 18px 20px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .widget-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .widget-title {
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .reset-btn {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+
+    .reset-btn:hover {
+      color: var(--text);
+      border-color: #cbd5e1;
+    }
+
+    .days-bar {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+
+    .day-btn {
+      border: 1px solid transparent;
+      background: var(--bg);
+      color: var(--muted);
+      border-radius: 10px;
+      padding: 8px 4px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+
+    .day-btn:hover {
+      color: var(--text);
+    }
+
+    .day-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .events-list {
+      padding: 14px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+
+    .event-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--card);
+      transition: 0.15s;
+    }
+
+    .event-item.current {
+      background: var(--active-bg);
+      border-color: var(--active-border);
+    }
+
+    .event-item.done .event-title,
+    .event-item.done .event-time {
+      text-decoration: line-through;
+      color: var(--done);
+    }
+
+    .event-item input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .event-time {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      min-width: 88px;
+      flex-shrink: 0;
+    }
+
+    .event-title {
+      font-size: 14px;
+      flex: 1;
+      word-break: break-word;
+    }
+
+    .delete-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 16px;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+
+    .delete-btn:hover {
+      background: #fee2e2;
+      color: #dc2626;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: var(--muted);
+      font-size: 14px;
+      padding: 28px 12px;
+    }
+
+    .add-form {
+      display: grid;
+      grid-template-columns: 98px 1fr auto;
+      gap: 8px;
+      padding: 14px 20px 18px;
+      border-top: 1px solid var(--border);
+      background: #fafbfc;
+    }
+
+    .add-form input {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 13px;
+      background: #fff;
+      color: var(--text);
+    }
+
+    .add-form input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .add-btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 0 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .add-btn:hover {
+      background: #1d4ed8;
+    }
+  </style>
+</head>
+<body>
+  <div class="schedule-widget" id="scheduleWidget">
+    <div class="widget-header">
+      <div class="widget-top">
+        <h2 class="widget-title">Расписание уроков</h2>
+        <button class="reset-btn" id="resetBtn" type="button">Сбросить</button>
+      </div>
+      <div class="days-bar" id="daysBar"></div>
+    </div>
+
+    <div class="events-list" id="eventsList"></div>
+
+    <form class="add-form" id="addForm">
+      <input type="text" id="timeInput" placeholder="13:10-13:50" required />
+      <input type="text" id="titleInput" placeholder="Новый урок..." required />
+      <button class="add-btn" type="submit">Добавить</button>
+    </form>
+  </div>
+
+  <script>
+    const DAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+    const STORAGE_KEY = "school_schedule_widget_v1";
+
+    // 0 = Пн, 1 = Вт, 2 = Ср, 3 = Чт, 4 = Пт, 5 = Сб, 6 = Вс
+    const DEFAULT_SCHEDULE = {
+      0: [
+        { id: 101, time: "13:10-13:50", title: "Русский язык", done: false },
+        { id: 102, time: "14:00-14:40", title: "Разговор о важном", done: false },
+        { id: 103, time: "14:45-15:25", title: "География", done: false },
+        { id: 104, time: "15:30-16:10", title: "Физика", done: false },
+        { id: 105, time: "16:20-17:00", title: "Алгебра", done: false },
+        { id: 106, time: "17:05-17:45", title: "ИЗО", done: false }
+      ],
+      1: [
+        { id: 201, time: "13:10-13:50", title: "Русский язык", done: false },
+        { id: 202, time: "14:00-14:40", title: "Геометрия", done: false },
+        { id: 203, time: "14:45-15:25", title: "Русский язык", done: false },
+        { id: 204, time: "15:30-16:10", title: "Технология", done: false },
+        { id: 205, time: "16:20-17:00", title: "Статистика", done: false },
+        { id: 206, time: "17:05-17:45", title: "Англ. язык", done: false },
+        { id: 207, time: "17:50-18:30", title: "РМГ", done: false }
+      ],
+      2: [
+        { id: 301, time: "13:10-13:50", title: "Физика", done: false },
+        { id: 302, time: "14:00-14:40", title: "Информатика", done: false },
+        { id: 303, time: "14:45-15:25", title: "Технология", done: false },
+        { id: 304, time: "15:30-16:10", title: "История", done: false },
+        { id: 305, time: "16:20-17:00", title: "Алгебра", done: false },
+        { id: 306, time: "17:05-17:45", title: "Англ. язык", done: false },
+        { id: 307, time: "17:50-18:30", title: "Алгебра", done: false }
+      ],
+      3: [
+        { id: 401, time: "13:10-13:50", title: "Англ. язык", done: false },
+        { id: 402, time: "14:00-14:40", title: "Русский язык", done: false },
+        { id: 403, time: "14:45-15:25", title: "Литература", done: false },
+        { id: 404, time: "15:30-16:10", title: "Физ. культура", done: false },
+        { id: 405, time: "16:20-17:00", title: "История", done: false },
+        { id: 406, time: "17:05-17:45", title: "География", done: false }
+      ],
+      4: [
+        { id: 501, time: "13:10-13:50", title: "Литература", done: false },
+        { id: 502, time: "14:00-14:40", title: "Биология", done: false },
+        { id: 503, time: "14:45-15:25", title: "Физ. культура", done: false },
+        { id: 504, time: "15:30-16:10", title: "Музыка", done: false },
+        { id: 505, time: "16:20-17:00", title: "Геометрия", done: false },
+        { id: 506, time: "17:05-17:45", title: "История", done: false },
+        { id: 507, time: "17:50-18:30", title: "Родной язык", done: false }
+      ],
+      5: [],
+      6: []
+    };
+
+    const todayIndex = (new Date().getDay() + 6) % 7;
+    let selectedDay = todayIndex;
+    let schedule = loadSchedule();
+
+    const daysBar = document.getElementById("daysBar");
+    const eventsList = document.getElementById("eventsList");
+    const addForm = document.getElementById("addForm");
+    const timeInput = document.getElementById("timeInput");
+    const titleInput = document.getElementById("titleInput");
+    const resetBtn = document.getElementById("resetBtn");
+
+    function loadSchedule() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        return saved ? JSON.parse(saved) : structuredClone(DEFAULT_SCHEDULE);
+      } catch {
+        return structuredClone(DEFAULT_SCHEDULE);
+      }
+    }
+
+    function saveSchedule() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(schedule));
+    }
+
+    function parseStartMinutes(timeStr) {
+      const match = timeStr.match(/(\d{1,2})[:;](\d{2})/);
+      if (!match) return 9999;
+      return Number(match[1]) * 60 + Number(match[2]);
+    }
+
+    function isCurrentSlot(timeStr) {
+      if (selectedDay !== todayIndex) return false;
+      const parts = timeStr.split("-").map((s) => s.trim());
+      if (parts.length !== 2) return false;
+
+      const now = new Date();
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+      const [sh, sm] = parts[0].split(/[:;]/).map(Number);
+      const [eh, em] = parts[1].split(/[:;]/).map(Number);
+
+      if ([sh, sm, eh, em].some(Number.isNaN)) return false;
+      return nowMin >= sh * 60 + sm && nowMin <= eh * 60 + em;
+    }
+
+    function renderDays() {
+      daysBar.innerHTML = "";
+      DAYS.forEach((label, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `day-btn ${idx === selectedDay ? "active" : ""}`;
+        btn.textContent = label;
+        btn.addEventListener("click", () => {
+          selectedDay = idx;
+          render();
+        });
+        daysBar.appendChild(btn);
+      });
+    }
+
+    function renderEvents() {
+      const items = [...(schedule[selectedDay] || [])].sort(
+        (a, b) => parseStartMinutes(a.time) - parseStartMinutes(b.time)
+      );
+
+      eventsList.innerHTML = "";
+
+      if (items.length === 0) {
+        eventsList.innerHTML = `<div class="empty-state">На этот день уроков нет</div>`;
+        return;
+      }
+
+      items.forEach((item) => {
+        const row = document.createElement("div");
+        row.className = `event-item ${item.done ? "done" : ""} ${
+          isCurrentSlot(item.time) ? "current" : ""
+        }`;
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = item.done;
+        checkbox.addEventListener("change", () => {
+          item.done = checkbox.checked;
+          saveSchedule();
+          renderEvents();
+        });
+
+        const timeEl = document.createElement("span");
+        timeEl.className = "event-time";
+        timeEl.textContent = item.time;
+
+        const titleEl = document.createElement("span");
+        titleEl.className = "event-title";
+        titleEl.textContent = item.title;
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "delete-btn";
+        delBtn.title = "Удалить";
+        delBtn.textContent = "×";
+        delBtn.addEventListener("click", () => {
+          schedule[selectedDay] = schedule[selectedDay].filter((x) => x.id !== item.id);
+          saveSchedule();
+          renderEvents();
+        });
+
+        row.append(checkbox, timeEl, titleEl, delBtn);
+        eventsList.appendChild(row);
+      });
+    }
+
+    function render() {
+      renderDays();
+      renderEvents();
+    }
+
+    addForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const time = timeInput.value.trim();
+      const title = titleInput.value.trim();
+      if (!time || !title) return;
+
+      if (!schedule[selectedDay]) schedule[selectedDay] = [];
+      schedule[selectedDay].push({
+        id: Date.now(),
+        time,
+        title,
+        done: false
+      });
+
+      saveSchedule();
+      timeInput.value = "";
+      titleInput.value = "";
+      titleInput.focus();
+      renderEvents();
+    });
+
+    resetBtn.addEventListener("click", () => {
+      schedule = structuredClone(DEFAULT_SCHEDULE);
+      saveSchedule();
+      renderEvents();
+    });
+
+    render();
+  </script>
+</body>
+</html>
